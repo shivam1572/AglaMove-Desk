@@ -30,7 +30,8 @@ fun HomeScreen(
     onOpenQrHub: () -> Unit,
     onOpenStudents: () -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenSeats: () -> Unit
+    onOpenSeats: () -> Unit,
+    onOpenTests: () -> Unit = {}
 ) {
     val activeCount = students.count { it.status == "approved" }
     val pendingCount = students.count { it.status == "pending" }
@@ -88,7 +89,7 @@ fun HomeScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 QuickTile("QR Hub", Icons.Default.QrCode2, Modifier.weight(1f), onOpenQrHub)
-                QuickTile("Seats", Icons.Default.EventSeat, Modifier.weight(1f), onOpenSeats)
+                QuickTile("Tests", Icons.Default.Event, Modifier.weight(1f), onOpenTests)
                 QuickTile("Students", Icons.Default.People, Modifier.weight(1f), onOpenStudents)
                 QuickTile("Profile", Icons.Default.Store, Modifier.weight(1f), onOpenProfile)
             }

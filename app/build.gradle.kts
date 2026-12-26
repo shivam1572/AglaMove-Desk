@@ -12,8 +12,8 @@ android {
         applicationId = "com.aglamove.desk"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0.0"
+        versionCode = 8
+        versionName = "2.8.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -24,13 +24,13 @@ android {
             dimension = "role"
             applicationIdSuffix = ".admin"
             buildConfigField("String", "APP_ROLE", "\"ADMIN\"")
-            resValue("string", "app_name", "AglaMove Admin")
+            resValue("string", "app_name", "AglaMove Library & Coaching Admin")
         }
         create("student") {
             dimension = "role"
             applicationIdSuffix = ".student"
             buildConfigField("String", "APP_ROLE", "\"STUDENT\"")
-            resValue("string", "app_name", "AglaMove Student")
+            resValue("string", "app_name", "AglaMove Study & Coaching Student")
         }
     }
 
@@ -70,7 +70,18 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Uncomment after adding app/google-services.json & google-services plugin
+    // Live CameraX + ML Kit QR Scanner
+    val cameraXVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraXVersion")
+    implementation("androidx.camera:camera-camera2:$cameraXVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
+    implementation("androidx.camera:camera-view:$cameraXVersion")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
+    // Real scannable QR code generation
+    implementation("com.google.zxing:core:3.5.3")
+
+    // Uncomment after adding app/google-services.json & google-services plugin for cloud sync
     // implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
     // implementation("com.google.firebase:firebase-auth")
     // implementation("com.google.firebase:firebase-database")

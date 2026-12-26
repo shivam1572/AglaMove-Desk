@@ -141,7 +141,7 @@ fun LibraryProfileScreen(
         }
 
         // Google Forms-Style Admission Form Builder
-        SectionCard("Admission Form Builder (Google Forms Style)") {
+        SectionCard("Admission Form Builder • Google Forms Style") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Students see answer boxes, dropdowns & upload buttons.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
                 TextButton(onClick = { showFormPreview = true }) {
@@ -151,13 +151,21 @@ fun LibraryProfileScreen(
                 }
             }
 
-            institute.customFields.forEach { f ->
+            institute.customFields.forEachIndexed { idx, f ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column(Modifier.padding(10.dp)) {
+                    Column {
+                        // Top accent strip like Google Forms
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .background(if (f.required) ForestGreen else SoftPeach)
+                        )
+                        Column(Modifier.padding(12.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -187,6 +195,14 @@ fun LibraryProfileScreen(
                                 }
                             )
                             Text("Required / Mandatory", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "Q${idx + 1}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         }
                     }
                 }

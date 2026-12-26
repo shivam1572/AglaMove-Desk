@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import com.aglamove.desk.data.*
 import com.aglamove.desk.ui.screens.*
 import com.aglamove.desk.ui.theme.*
+import com.aglamove.desk.util.RealQrCameraScannerDialog
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -61,6 +62,8 @@ fun AglaMoveDeskApp(
     var showScannerDialog by remember { mutableStateOf(false) }
     var showTimerDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
+    var showAdminStudentScanner by remember { mutableStateOf(false) }
+    var scannedStudentDetail by remember { mutableStateOf<Student?>(null) }
 
     val students = remember {
         mutableStateListOf(
@@ -138,6 +141,11 @@ fun AglaMoveDeskApp(
     val offers = remember {
         mutableStateListOf(FeeOffer("OFF-1", "FIRST100", 100, "Flat ₹100 off on first month admission", true))
     }
+    val scheduledTests = remember {
+        mutableStateListOf(
+            ScheduledTest("TST-1", "Sunday Full Mock Test", "General Studies & Maths", "2026-12-28", "09:00 AM", 100, "All Shifts", "Bring black ballpoint pen and ID card.")
+        )
+    }
     val notices = remember {
         mutableStateListOf(
             Notice("N-1", "Holiday Notice", "Institute remains closed this Sunday for maintenance.", "All Students", "2026-12-26"),
@@ -177,6 +185,9 @@ fun AglaMoveDeskApp(
                         colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestGreen),
                         actions = {
                             if (fixedRole == UserRole.ADMIN) {
+                                IconButton(onClick = { showAdminStudentScanner = true }) {
+                                    Icon(Icons.Default.QrCodeScanner, contentDescription = "Scan Student ID QR", tint = FreshLime)
+                                }
                                 IconButton(onClick = { currentTab = "qrhub" }) {
                                     Icon(Icons.Default.QrCode2, contentDescription = "QR Hub", tint = Color.White)
                                 }
@@ -235,18 +246,28 @@ fun AglaMoveDeskApp(
                                 onOpenQrHub = { currentTab = "qrhub" },
                                 onOpenStudents = { currentTab = "students" },
                                 onOpenProfile = { currentTab = "profile" },
-                                onOpenSeats = { currentTab = "seats" }
+                                onOpenSeats = { currentTab = "seats" },
+                                onOpenTests = { currentTab = "tests" }
                             )
                         } else {
                             StudentHomeScreen(
                                 institute = institute,
                                 student = currentStudent,
                                 receipts = receipts.filter { it.studentId == currentStudent.id },
+                                scheduledTests = scheduledTests,
                                 onOpenScanner = { showScannerDialog = true },
-                                onOpenTimer = { showTimerDialog = true }
+                                onOpenTimer = { showTimerDialog = true },
+                                onOpenTests = { currentTab = "tests" }
                             )
                         }
-                        "student_profile" -> StudentProfileScreen(institute, currentStudent)
+                        "student_profile" -> StudentProfileScreen(
+                            institute = institute,
+                            student = currentStudent,
+                            onUpdatePhoto = { uri ->
+                                val idx = students.indexOfFirst { it.id == currentStudent.id }
+                                if (idx != -1) students[idx] = students[idx].copy(photoUri = uri)
+                            }
+                        )
                         "messages" -> MessagesScreen(
                             notices = notices,
                             isAdmin = fixedRole == UserRole.ADMIN,
@@ -280,6 +301,15 @@ fun AglaMoveDeskApp(
                             }
                         )
                         "seats" -> SeatMapScreen(institute.totalSeats, students)
+                        "tests" -> TestScheduleScreen(
+                            tests = scheduledTests,
+                            isAdmin = fixedRole == UserRole.ADMIN,
+                            onAddOrEditTest = { t ->
+                                val idx = scheduledTests.indexOfFirst { it.id == t.id }
+                                if (idx != -1) scheduledTests[idx] = t else scheduledTests.add(0, t)
+                            },
+                            onDeleteTest = { id -> scheduledTests.removeAll { it.id == id } }
+                        )
                         "qrhub" -> if (fixedRole == UserRole.ADMIN) QrHubScreen(institute)
                         "profile" -> LibraryProfileScreen(
                             institute = institute,
@@ -327,6 +357,43 @@ fun AglaMoveDeskApp(
             if (showTimerDialog && fixedRole == UserRole.STUDENT) {
                 FullScreenStudyTimerDialog(onDismiss = { showTimerDialog = false })
             }
+            if (showAdminStudentScanner && fixedRole == UserRole.ADMIN) {
+                RealQrCameraScannerDialog(
+                    title = "Scan Student ID Card QR",
+                    subtitle = "Scan the QR on a student's Virtual ID Card to open their full details.",
+                    confirmLabel = "Open First Student (Demo)",
+                    onDismiss = { showAdminStudentScanner = false },
+                    onQrDecoded = { raw ->
+                        val parsedId = raw.removePrefix("AGLAMOVE:STUDENT:").trim()
+                        val match = students.firstOrNull { it.id.equals(parsedId, ignoreCase = true) } ?: students.firstOrNull()
+                        showAdminStudentScanner = false
+                        scannedStudentDetail = match
+                    }
+                )
+            }
+
+            scannedStudentDetail?.let { s ->
+                AlertDialog(
+                    onDismissRequest = { scannedStudentDetail = null },
+                    title = { Text("${s.name} (${s.id})", fontWeight = androidx.compose.ui.text.font.FontWeight.Bold) },
+                    text = {
+                        androidx.compose.foundation.layout.Column {
+                            Text("Status: ${s.status.uppercase()}")
+                            Text("Phone: ${s.phone.ifBlank { "No Phone" }}")
+                            Text("Shift: ${s.shift}")
+                            Text("Seat: ${s.seatNumber?.let { "#$it" } ?: "Unassigned"}")
+                            Text("Fee Paid: ₹${s.feePaid} / ₹${s.monthlyFee}")
+                            Text("Valid Till: ${s.dueDate}")
+                            Text("Target Exam: ${s.targetExam}")
+                            Text("Joined: ${s.joinedDate}")
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { scannedStudentDetail = null }) { Text("Close") }
+                    }
+                )
+            }
+
             if (showThemeDialog) {
                 AlertDialog(
                     onDismissRequest = { showThemeDialog = false },

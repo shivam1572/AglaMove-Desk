@@ -75,6 +75,18 @@ data class FeeOffer(
     val active: Boolean = true
 )
 
+
+data class ScheduledTest(
+    val id: String,
+    val title: String,
+    val subject: String,
+    val date: String,
+    val time: String,
+    val maxMarks: Int,
+    val targetShift: String = "All Shifts",
+    val instructions: String = ""
+)
+
 data class WeeklyTestResult(
     val id: String,
     val testName: String,
@@ -109,6 +121,7 @@ data class Student(
     val name: String,
     val phone: String,
     val email: String = "",
+    val photoUri: String? = null,
     val shift: String,
     val seatNumber: Int?,
     val status: String, // "pending" | "approved" | "due"

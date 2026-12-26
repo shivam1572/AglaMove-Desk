@@ -1,41 +1,51 @@
 package com.aglamove.desk.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
 import com.aglamove.desk.data.*
 import com.aglamove.desk.ui.theme.*
 import com.aglamove.desk.util.ExportUtils
+import com.aglamove.desk.util.QrUtils
+import com.aglamove.desk.util.RealQrCameraScannerDialog
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -48,8 +58,10 @@ fun StudentHomeScreen(
     institute: InstituteState,
     student: Student,
     receipts: List<FeeReceipt> = emptyList(),
+    scheduledTests: List<ScheduledTest> = emptyList(),
     onOpenScanner: () -> Unit,
-    onOpenTimer: () -> Unit
+    onOpenTimer: () -> Unit,
+    onOpenTests: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val totalMinutes = student.attendanceHistory.sumOf { it.durationMinutes }
@@ -68,7 +80,6 @@ fun StudentHomeScreen(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Student Greeting Hero
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = ForestGreen),
@@ -134,7 +145,29 @@ fun StudentHomeScreen(
             }
         }
 
-        // Current Month Fee Card
+        // Upcoming Scheduled Tests Preview
+        if (scheduledTests.isNotEmpty()) {
+            item {
+                val next = scheduledTests.first()
+                Surface(
+                    onClick = onOpenTests,
+                    color = appBlueContainer(),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Default.Event, null, tint = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Upcoming Test: ${next.title}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                            Text("${next.subject} • ${next.date} at ${next.time} (${next.maxMarks} marks)", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurface)
+                    }
+                }
+            }
+        }
+
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -162,7 +195,6 @@ fun StudentHomeScreen(
             }
         }
 
-        // Attendance & Total Study Hours Summary
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -182,7 +214,6 @@ fun StudentHomeScreen(
             }
         }
 
-        // Downloadable Fee Receipts (Synced automatically when Admin submits fee)
         item {
             Text("My Fee Receipts", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, fontSize = 15.sp)
         }
@@ -223,7 +254,6 @@ fun StudentHomeScreen(
             }
         }
 
-        // Attendance Entry / Exit Log
         item {
             Text("Recent Entry / Exit Log", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
         }
@@ -258,8 +288,22 @@ fun StudentHomeScreen(
 @Composable
 fun StudentProfileScreen(
     institute: InstituteState,
-    student: Student
+    student: Student,
+    onUpdatePhoto: (String) -> Unit = {}
 ) {
+    val context = LocalContext.current
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) onUpdatePhoto(uri.toString())
+    }
+    val studentBitmap = remember(student.photoUri) {
+        student.photoUri?.let { uriStr ->
+            try {
+                context.contentResolver.openInputStream(Uri.parse(uriStr))?.use {
+                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            } catch (_: Exception) { null }
+        }
+    }
     val avgPct = if (student.weeklyResults.isNotEmpty()) {
         student.weeklyResults.map { (it.score * 100f) / it.maxScore.coerceAtLeast(1) }.average().toInt()
     } else 0
@@ -275,37 +319,58 @@ fun StudentProfileScreen(
                     modifier = Modifier.fillMaxWidth().padding(18.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(color = FreshLime, shape = CircleShape, modifier = Modifier.size(56.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(FreshLime)
+                            .clickable { photoPicker.launch("image/*") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (studentBitmap != null) {
+                            Image(
+                                bitmap = studentBitmap,
+                                contentDescription = "Student Photo",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
                             Text(
                                 student.name.take(1).uppercase(),
-                                fontSize = 24.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = ForestGreenDark
                             )
                         }
                     }
                     Spacer(Modifier.width(14.dp))
-                    Column {
+                    Column(Modifier.weight(1f)) {
                         Text(student.name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Text("Admin-Issued ID: ${student.id}", color = FreshLime, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                         Text(institute.name, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp)
+                    }
+                    FilledTonalButton(
+                        onClick = { photoPicker.launch("image/*") },
+                        colors = ButtonDefaults.filledTonalButtonColors(containerColor = SoftPeach)
+                    ) {
+                        Icon(Icons.Default.AddAPhoto, null, tint = ForestGreenDark, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(if (studentBitmap == null) "Add Photo" else "Change", fontSize = 11.sp, color = ForestGreenDark)
                     }
                 }
             }
         }
 
-        // 3D Flippable Virtual ID Card (Tap to Flip Front <-> Back)
+        // 3D Flippable Virtual ID Card (with real scannable QR popup!)
         item {
             FlippableVirtualIdCard(institute = institute, student = student)
         }
 
-        // Complete Profile Details
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Complete Profile", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
-                    ProfileRow("Phone", student.phone)
+                    ProfileRow("Phone", student.phone.ifBlank { "Not added" })
                     ProfileRow("Shift / Batch", student.shift)
                     ProfileRow("Seat Number", student.seatNumber?.let { "#$it" } ?: "Unassigned")
                     ProfileRow("Target Exam", student.targetExam)
@@ -315,7 +380,6 @@ fun StudentProfileScreen(
             }
         }
 
-        // Weekly Test Results & Score
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Weekly Test Results", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
@@ -377,213 +441,254 @@ fun QrAttendanceScannerDialog(
     onDismiss: () -> Unit,
     onScanSuccess: (String) -> Unit
 ) {
-    val context = LocalContext.current
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
-    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        hasCameraPermission = granted
-    }
-    var statusText by remember { mutableStateOf("Align the library's Gate QR inside the frame") }
-
-    Dialog(onDismissRequest = onDismiss) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(22.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Attendance QR Scanner", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null) }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(220.dp)
-                        .background(ForestGreenDark, RoundedCornerShape(18.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.QrCodeScanner,
-                        contentDescription = null,
-                        tint = FreshLime,
-                        modifier = Modifier.size(92.dp)
-                    )
-                }
-
-                Text(statusText, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(
-                    "Student ID: ${student.id} • Matches today's Entry/Exit row automatically",
-                    fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-
-                if (!hasCameraPermission) {
-                    OutlinedButton(
-                        onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.CameraAlt, null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Allow Camera Permission")
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        val nowTime = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
-                        statusText = if (isCurrentlyCheckedIn) "Checked out at $nowTime" else "Checked in at $nowTime"
-                        onScanSuccess(nowTime)
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
-                ) {
-                    Text(if (isCurrentlyCheckedIn) "Mark Exit Scan Now" else "Mark Entry Scan Now", color = Color.White)
-                }
-            }
+    RealQrCameraScannerDialog(
+        title = "Attendance QR Scanner",
+        subtitle = "Student ID: ${student.id} • Scan the library Gate QR for Entry/Exit",
+        confirmLabel = if (isCurrentlyCheckedIn) "Manual Exit Scan" else "Manual Entry Scan",
+        onDismiss = onDismiss,
+        onQrDecoded = {
+            val nowTime = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date())
+            onScanSuccess(nowTime)
         }
-    }
+    )
 }
 
 @Composable
 fun FullScreenStudyTimerDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val activity = context as? Activity
+
+    // Modes: 0 = Stopwatch, 1 = Countdown, 2 = Pomodoro
+    var timerMode by remember { mutableIntStateOf(0) }
     var isAnalog by remember { mutableStateOf(false) }
     var isRunning by remember { mutableStateOf(false) }
+    var isLandscape by remember { mutableStateOf(false) }
+    var hideControls by remember { mutableStateOf(false) }
+    var selectedTheme by remember { mutableIntStateOf(0) } // 0: Forest, 1: Cream, 2: AMOLED
+
+    var customMinutes by remember { mutableStateOf("45") }
+    var pomodoroPreset by remember { mutableIntStateOf(25) } // 25 or 50
     var elapsedSeconds by remember { mutableLongStateOf(0L) }
-    var selectedTheme by remember { mutableIntStateOf(0) } // 0: Dark Green, 1: Cream, 2: Pitch Black
+    var remainingSeconds by remember { mutableLongStateOf(45L * 60L) }
 
     val bg = when (selectedTheme) {
         1 -> WarmCream
-        2 -> Color(0xFF0A0F0D)
+        2 -> Color(0xFF060908)
         else -> ForestGreenDark
     }
     val fg = if (selectedTheme == 1) ForestGreenDark else Color.White
     val accent = if (selectedTheme == 1) ForestGreen else FreshLime
 
-    LaunchedEffect(isRunning) {
-        while (isRunning) {
-            delay(1000)
-            elapsedSeconds++
+    DisposableEffect(Unit) {
+        onDispose {
+            activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
-    val hrs = elapsedSeconds / 3600
-    val mins = (elapsedSeconds % 3600) / 60
-    val secs = elapsedSeconds % 60
+    LaunchedEffect(isRunning, timerMode) {
+        while (isRunning) {
+            delay(1000)
+            if (timerMode == 0) {
+                elapsedSeconds++
+            } else if (remainingSeconds > 0) {
+                remainingSeconds--
+            } else {
+                isRunning = false
+                ExportUtils.sendLocalNoticeNotification(
+                    context,
+                    if (timerMode == 2) "Pomodoro Complete!" else "Study Timer Finished!",
+                    "Great focus session! Take a short break."
+                )
+            }
+        }
+    }
+
+    val shownSeconds = if (timerMode == 0) elapsedSeconds else remainingSeconds
+    val hrs = shownSeconds / 3600
+    val mins = (shownSeconds % 3600) / 60
+    val secs = shownSeconds % 60
     val formatted = String.format(Locale.ROOT, "%02d:%02d:%02d", hrs, mins, secs)
 
     Dialog(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(bg)
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .clickable { if (hideControls) hideControls = false }
         ) {
-            // Header controls
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Focus Study Timer", color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, null, tint = fg) }
-            }
+            val clockSize = (minOf(maxWidth, maxHeight) * 0.45f).coerceIn(140.dp, 260.dp)
+            val digitSize = if (maxWidth < 360.dp) 40.sp else 54.sp
 
-            // Customizer chips
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !isAnalog,
-                        onClick = { isAnalog = false },
-                        label = { Text("Digital") }
-                    )
-                    FilterChip(
-                        selected = isAnalog,
-                        onClick = { isAnalog = true },
-                        label = { Text("Analog") }
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = selectedTheme == 0, onClick = { selectedTheme = 0 }, label = { Text("Forest") })
-                    FilterChip(selected = selectedTheme == 1, onClick = { selectedTheme = 1 }, label = { Text("Cream") })
-                    FilterChip(selected = selectedTheme == 2, onClick = { selectedTheme = 2 }, label = { Text("AMOLED") })
-                }
-            }
-
-            // Clock Display
-            if (!isAnalog) {
-                Text(
-                    formatted,
-                    color = accent,
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            } else {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Canvas(modifier = Modifier.size(240.dp)) {
-                        val radius = size.minDimension / 2f - 8f
-                        val center = Offset(size.width / 2f, size.height / 2f)
-                        drawCircle(color = accent.copy(alpha = 0.25f), radius = radius, center = center, style = Stroke(width = 6f))
-                        for (i in 0 until 12) {
-                            val angle = Math.toRadians((i * 30 - 90).toDouble())
-                            val start = Offset(
-                                center.x + (radius - 16f) * cos(angle).toFloat(),
-                                center.y + (radius - 16f) * sin(angle).toFloat()
-                            )
-                            val end = Offset(
-                                center.x + radius * cos(angle).toFloat(),
-                                center.y + radius * sin(angle).toFloat()
-                            )
-                            drawLine(color = fg.copy(alpha = 0.7f), start = start, end = end, strokeWidth = 4f, cap = StrokeCap.Round)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                if (!hideControls) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Focus Study Timer", color = fg, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                        Row {
+                            IconButton(onClick = {
+                                isLandscape = !isLandscape
+                                activity?.requestedOrientation = if (isLandscape)
+                                    ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                                else
+                                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                            }) {
+                                Icon(Icons.Default.ScreenRotation, contentDescription = "Rotate Screen", tint = fg)
+                            }
+                            IconButton(onClick = { hideControls = true }) {
+                                Icon(Icons.Default.Fullscreen, contentDescription = "Full Screen", tint = fg)
+                            }
+                            IconButton(onClick = onDismiss) {
+                                Icon(Icons.Default.Close, contentDescription = "Close", tint = fg)
+                            }
                         }
-                        val minAngle = Math.toRadians(((mins + secs / 60f) * 6f - 90f).toDouble())
-                        drawLine(
-                            color = fg,
-                            start = center,
-                            end = Offset(center.x + radius * 0.65f * cos(minAngle).toFloat(), center.y + radius * 0.65f * sin(minAngle).toFloat()),
-                            strokeWidth = 7f,
-                            cap = StrokeCap.Round
-                        )
-                        val secAngle = Math.toRadians((secs * 6f - 90f).toDouble())
-                        drawLine(
-                            color = SoftPeach,
-                            start = center,
-                            end = Offset(center.x + radius * 0.8f * cos(secAngle).toFloat(), center.y + radius * 0.8f * sin(secAngle).toFloat()),
-                            strokeWidth = 4f,
-                            cap = StrokeCap.Round
-                        )
-                        drawCircle(color = accent, radius = 8f, center = center)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(formatted, color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
 
-            // Bottom Controls
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { isRunning = false; elapsedSeconds = 0L },
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(14.dp)
-                ) { Text("Reset", color = fg) }
-                Button(
-                    onClick = { isRunning = !isRunning },
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = accent)
-                ) {
-                    Text(
-                        if (isRunning) "Pause" else "Start",
-                        color = ForestGreenDark,
-                        fontWeight = FontWeight.Bold
-                    )
+                    // Mode & Style Chips
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            FilterChip(selected = timerMode == 0, onClick = { isRunning = false; timerMode = 0 }, label = { Text("Stopwatch", fontSize = 11.sp) })
+                            FilterChip(selected = timerMode == 1, onClick = {
+                                isRunning = false; timerMode = 1
+                                remainingSeconds = (customMinutes.toLongOrNull() ?: 45L) * 60L
+                            }, label = { Text("Set Timer", fontSize = 11.sp) })
+                            FilterChip(selected = timerMode == 2, onClick = {
+                                isRunning = false; timerMode = 2
+                                remainingSeconds = pomodoroPreset * 60L
+                            }, label = { Text("Pomodoro", fontSize = 11.sp) })
+                        }
+
+                        if (timerMode == 1) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedTextField(
+                                    value = customMinutes,
+                                    onValueChange = {
+                                        val clean = it.filter(Char::isDigit).take(3)
+                                        customMinutes = clean
+                                        if (!isRunning) remainingSeconds = (clean.toLongOrNull() ?: 1L) * 60L
+                                    },
+                                    label = { Text("Minutes", color = fg.copy(alpha = 0.7f)) },
+                                    singleLine = true,
+                                    modifier = Modifier.width(120.dp)
+                                )
+                            }
+                        } else if (timerMode == 2) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilterChip(selected = pomodoroPreset == 25, onClick = {
+                                    pomodoroPreset = 25; isRunning = false; remainingSeconds = 25 * 60L
+                                }, label = { Text("25 / 5") })
+                                FilterChip(selected = pomodoroPreset == 50, onClick = {
+                                    pomodoroPreset = 50; isRunning = false; remainingSeconds = 50 * 60L
+                                }, label = { Text("50 / 10") })
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            FilterChip(selected = !isAnalog, onClick = { isAnalog = false }, label = { Text("Digital", fontSize = 11.sp) })
+                            FilterChip(selected = isAnalog, onClick = { isAnalog = true }, label = { Text("Analog", fontSize = 11.sp) })
+                            FilterChip(selected = selectedTheme == 0, onClick = { selectedTheme = 0 }, label = { Text("Forest", fontSize = 11.sp) })
+                            FilterChip(selected = selectedTheme == 1, onClick = { selectedTheme = 1 }, label = { Text("Cream", fontSize = 11.sp) })
+                            FilterChip(selected = selectedTheme == 2, onClick = { selectedTheme = 2 }, label = { Text("AMOLED", fontSize = 11.sp) })
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                // Timer Clock Display (scales responsively, never clips)
+                if (!isAnalog) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            formatted,
+                            color = accent,
+                            fontSize = digitSize,
+                            fontWeight = FontWeight.Bold
+                        )
+                        if (hideControls) {
+                            Spacer(Modifier.height(8.dp))
+                            Text("Tap anywhere to show controls", color = fg.copy(alpha = 0.5f), fontSize = 12.sp)
+                        }
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Canvas(modifier = Modifier.size(clockSize)) {
+                            val radius = size.minDimension / 2f - 8f
+                            val center = Offset(size.width / 2f, size.height / 2f)
+                            drawCircle(color = accent.copy(alpha = 0.25f), radius = radius, center = center, style = Stroke(width = 6f))
+                            for (i in 0 until 12) {
+                                val angle = Math.toRadians((i * 30 - 90).toDouble())
+                                drawLine(
+                                    color = fg.copy(alpha = 0.7f),
+                                    start = Offset(center.x + (radius - 14f) * cos(angle).toFloat(), center.y + (radius - 14f) * sin(angle).toFloat()),
+                                    end = Offset(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat()),
+                                    strokeWidth = 4f,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                            val minAngle = Math.toRadians(((mins + secs / 60f) * 6f - 90f).toDouble())
+                            drawLine(
+                                color = fg,
+                                start = center,
+                                end = Offset(center.x + radius * 0.65f * cos(minAngle).toFloat(), center.y + radius * 0.65f * sin(minAngle).toFloat()),
+                                strokeWidth = 7f,
+                                cap = StrokeCap.Round
+                            )
+                            val secAngle = Math.toRadians((secs * 6f - 90f).toDouble())
+                            drawLine(
+                                color = SoftPeach,
+                                start = center,
+                                end = Offset(center.x + radius * 0.8f * cos(secAngle).toFloat(), center.y + radius * 0.8f * sin(secAngle).toFloat()),
+                                strokeWidth = 4f,
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(color = accent, radius = 8f, center = center)
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(formatted, color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                if (!hideControls) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(
+                            onClick = {
+                                isRunning = false
+                                if (timerMode == 0) elapsedSeconds = 0L
+                                else if (timerMode == 1) remainingSeconds = (customMinutes.toLongOrNull() ?: 45L) * 60L
+                                else remainingSeconds = pomodoroPreset * 60L
+                            },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp)
+                        ) { Text("Reset", color = fg) }
+                        Button(
+                            onClick = { isRunning = !isRunning },
+                            modifier = Modifier.weight(1f).height(50.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = accent)
+                        ) {
+                            Text(
+                                if (isRunning) "Pause" else "Start",
+                                color = ForestGreenDark,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -613,12 +718,28 @@ fun FlippableVirtualIdCard(
     institute: InstituteState,
     student: Student
 ) {
+    val context = LocalContext.current
     var isFlipped by remember { mutableStateOf(false) }
+    var showQrPopup by remember { mutableStateOf(false) }
     val rotation by animateFloatAsState(
         targetValue = if (isFlipped) 180f else 0f,
         animationSpec = tween(durationMillis = 550, easing = FastOutSlowInEasing),
         label = "idCardFlip"
     )
+
+    val studentBitmap = remember(student.photoUri) {
+        student.photoUri?.let { uriStr ->
+            try {
+                context.contentResolver.openInputStream(Uri.parse(uriStr))?.use {
+                    BitmapFactory.decodeStream(it)?.asImageBitmap()
+                }
+            } catch (_: Exception) { null }
+        }
+    }
+    val qrPayload = "AGLAMOVE:STUDENT:${student.id}"
+    val qrBitmap = remember(qrPayload) {
+        QrUtils.generateQrBitmap(qrPayload, 512)?.asImageBitmap()
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
@@ -637,7 +758,7 @@ fun FlippableVirtualIdCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(215.dp)
+                .height(225.dp)
                 .graphicsLayer {
                     rotationY = rotation
                     cameraDistance = 12f * density
@@ -645,7 +766,6 @@ fun FlippableVirtualIdCard(
                 .clickable { isFlipped = !isFlipped }
         ) {
             if (rotation <= 90f) {
-                // FRONT SIDE
                 Card(
                     colors = CardDefaults.cardColors(containerColor = ForestGreen),
                     shape = RoundedCornerShape(20.dp),
@@ -677,8 +797,18 @@ fun FlippableVirtualIdCard(
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(color = FreshLime, shape = CircleShape, modifier = Modifier.size(56.dp)) {
-                                Box(contentAlignment = Alignment.Center) {
+                            Box(
+                                modifier = Modifier.size(58.dp).clip(CircleShape).background(FreshLime),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (studentBitmap != null) {
+                                    Image(
+                                        bitmap = studentBitmap,
+                                        contentDescription = "Photo",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
                                     Text(
                                         student.name.take(1).uppercase(),
                                         fontSize = 24.sp,
@@ -706,14 +836,11 @@ fun FlippableVirtualIdCard(
                     }
                 }
             } else {
-                // BACK SIDE (counter-rotated so text is readable)
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                     shape = RoundedCornerShape(20.dp),
                     elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { rotationY = 180f }
+                    modifier = Modifier.fillMaxSize().graphicsLayer { rotationY = 180f }
                 ) {
                     Column(
                         modifier = Modifier.fillMaxSize().padding(18.dp),
@@ -724,16 +851,28 @@ fun FlippableVirtualIdCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("STUDENT DETAILS & VERIFICATION", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-                            Surface(color = Color.White, shape = RoundedCornerShape(6.dp)) { Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(28.dp).padding(2.dp)) }
+                            Column(Modifier.weight(1f)) {
+                                Text("STUDENT VERIFICATION QR", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                Text("Tap QR to enlarge for Admin scan", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Surface(
+                                color = Color.White,
+                                shape = RoundedCornerShape(8.dp),
+                                modifier = Modifier.size(56.dp).clickable { showQrPopup = true }
+                            ) {
+                                if (qrBitmap != null) {
+                                    Image(bitmap = qrBitmap, contentDescription = "Student ID QR", modifier = Modifier.fillMaxSize().padding(3.dp))
+                                } else {
+                                    Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.padding(6.dp))
+                                }
+                            }
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            ProfileRow("Phone", student.phone)
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            ProfileRow("Phone", student.phone.ifBlank { "—" })
                             if (student.email.isNotBlank()) ProfileRow("Email", student.email)
                             ProfileRow("Target Exam", student.targetExam)
                             ProfileRow("Joined Date", student.joinedDate)
-                            ProfileRow("Campus", institute.address)
                         }
 
                         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
@@ -742,15 +881,36 @@ fun FlippableVirtualIdCard(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                "Sign: ${institute.signatoryName}",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text("Tap to flip front ↻", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
+                            Text("Sign: ${institute.signatoryName}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                            Text("Tap card to flip front ↻", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (showQrPopup) {
+        Dialog(onDismissRequest = { showQrPopup = false }) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("${student.name} • ID QR", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurface)
+                        IconButton(onClick = { showQrPopup = false }) { Icon(Icons.Default.Close, null) }
+                    }
+                    Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) {
+                        if (qrBitmap != null) {
+                            Image(bitmap = qrBitmap, contentDescription = "Full QR", modifier = Modifier.size(250.dp).padding(12.dp))
+                        } else {
+                            Icon(Icons.Default.QrCode2, null, tint = ForestGreenDark, modifier = Modifier.size(240.dp).padding(16.dp))
+                        }
+                    }
+                    Text("ID: ${student.id}", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("Admin can scan this QR to instantly open your student details.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
