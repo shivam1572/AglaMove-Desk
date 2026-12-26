@@ -3,6 +3,14 @@ package com.aglamove.desk.ui.screens
 import android.app.Activity
 import android.content.pm.ActivityInfo
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Rect
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.input.pointer.pointerInput
+import java.io.File
+import java.io.FileOutputStream
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -292,8 +300,9 @@ fun StudentProfileScreen(
     onUpdatePhoto: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) onUpdatePhoto(uri.toString())
+        if (uri != null) pendingCropUri = uri
     }
     val studentBitmap = remember(student.photoUri) {
         student.photoUri?.let { uriStr ->
@@ -431,6 +440,17 @@ fun StudentProfileScreen(
                 }
             }
         }
+    }
+    pendingCropUri?.let { uri ->
+        CircularPhotoCropperDialog(
+            imageUri = uri,
+            studentId = student.id,
+            onDismiss = { pendingCropUri = null },
+            onCroppedSaved = { savedUriStr ->
+                pendingCropUri = null
+                onUpdatePhoto(savedUriStr)
+            }
+        )
     }
 }
 
@@ -915,4 +935,236 @@ fun FlippableVirtualIdCard(
             }
         }
     }
+}
+
+@Composable
+fun CircularPhotoCropperDialog(
+    imageUri: Uri,
+    studentId: String,
+    onDismiss: () -> Unit,
+    onCroppedSaved: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val sourceBitmap = remember(imageUri) {
+        try {
+            context.contentResolver.openInputStream(imageUri)?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var boxSizePx by remember { mutableFloatStateOf(0f) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            shape = RoundedCornerShape(22.dp),
+            modifier = Modifier.fillMaxWidth(0.94f)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text(
+                            "Adjust Profile Photo",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            "Drag & pinch to fit face inside circle",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+
+                if (sourceBitmap == null) {
+                    Text("Unable to load selected image.", color = appDangerColor(), fontSize = 13.sp)
+                } else {
+                    val imgW = sourceBitmap.width.toFloat()
+                    val imgH = sourceBitmap.height.toFloat()
+
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFF0A0F0D))
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val newScale = (scale * zoom).coerceIn(1f, 4f)
+                                    scale = newScale
+                                    val maxShift = (boxSizePx * (newScale - 1f)) / 2f + boxSizePx * 0.25f
+                                    offsetX = (offsetX + pan.x).coerceIn(-maxShift, maxShift)
+                                    offsetY = (offsetY + pan.y).coerceIn(-maxShift, maxShift)
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        val density = androidx.compose.ui.platform.LocalDensity.current
+                        val sidePx = with(density) { maxWidth.toPx() }
+                        LaunchedEffect(sidePx) { boxSizePx = sidePx }
+
+                        val baseScale = maxOf(sidePx / imgW, sidePx / imgH)
+                        val drawScale = baseScale * scale
+
+                        Image(
+                            bitmap = sourceBitmap.asImageBitmap(),
+                            contentDescription = "Crop preview",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationX = offsetX
+                                    translationY = offsetY
+                                }
+                        )
+
+                        // Circular cutout mask overlay
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val r = size.minDimension * 0.44f
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+
+                            val fullRect = Path().apply {
+                                addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
+                            }
+                            val circle = Path().apply {
+                                addOval(androidx.compose.ui.geometry.Rect(cx - r, cy - r, cx + r, cy + r))
+                            }
+                            val mask = Path.combine(PathOperation.Difference, fullRect, circle)
+                            drawPath(mask, color = Color.Black.copy(alpha = 0.62f))
+                            drawCircle(
+                                color = FreshLime,
+                                radius = r,
+                                center = Offset(cx, cy),
+                                style = Stroke(width = 4f)
+                            )
+                            // Subtle face alignment crosshairs inside circle
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.28f),
+                                start = Offset(cx - r * 0.6f, cy),
+                                end = Offset(cx + r * 0.6f, cy),
+                                strokeWidth = 1.5f
+                            )
+                            drawLine(
+                                color = Color.White.copy(alpha = 0.28f),
+                                start = Offset(cx, cy - r * 0.6f),
+                                end = Offset(cx, cy + r * 0.6f),
+                                strokeWidth = 1.5f
+                            )
+                        }
+                    }
+
+                    // Zoom slider for easy single-hand control
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(Icons.Default.ZoomOut, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                        Slider(
+                            value = scale,
+                            onValueChange = { scale = it },
+                            valueRange = 1f..4f,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(Icons.Default.ZoomIn, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        OutlinedButton(
+                            onClick = {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                            },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Reset")
+                        }
+                        Button(
+                            onClick = {
+                                val cropped = cropCircularAreaToSquare(
+                                    source = sourceBitmap,
+                                    viewSizePx = boxSizePx.coerceAtLeast(1f),
+                                    scale = scale,
+                                    offsetX = offsetX,
+                                    offsetY = offsetY
+                                )
+                                val outFile = File(context.filesDir, "photo_${studentId}_${System.currentTimeMillis()}.jpg")
+                                FileOutputStream(outFile).use { out ->
+                                    cropped.compress(Bitmap.CompressFormat.JPEG, 92, out)
+                                }
+                                onCroppedSaved(Uri.fromFile(outFile).toString())
+                            },
+                            modifier = Modifier.weight(1f).height(46.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
+                        ) {
+                            Text("Save Photo", color = Color.White, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun cropCircularAreaToSquare(
+    source: Bitmap,
+    viewSizePx: Float,
+    scale: Float,
+    offsetX: Float,
+    offsetY: Float
+): Bitmap {
+    val imgW = source.width.toFloat()
+    val imgH = source.height.toFloat()
+    val baseScale = maxOf(viewSizePx / imgW, viewSizePx / imgH)
+    val totalScale = baseScale * scale
+
+    // Circle diameter is 0.88 * viewSizePx
+    val circleDiameterView = viewSizePx * 0.88f
+    val viewLeft = (viewSizePx - circleDiameterView) / 2f
+    val viewTop = (viewSizePx - circleDiameterView) / 2f
+
+    // Image top-left inside view after ContentScale.Crop + scale + translation
+    val drawnW = imgW * totalScale
+    val drawnH = imgH * totalScale
+    val imgLeftInView = (viewSizePx - drawnW) / 2f + offsetX
+    val imgTopInView = (viewSizePx - drawnH) / 2f + offsetY
+
+    val srcLeft = ((viewLeft - imgLeftInView) / totalScale).toInt().coerceIn(0, source.width - 1)
+    val srcTop = ((viewTop - imgTopInView) / totalScale).toInt().coerceIn(0, source.height - 1)
+    val srcSize = (circleDiameterView / totalScale).toInt().coerceAtLeast(1)
+    val safeW = srcSize.coerceAtMost(source.width - srcLeft)
+    val safeH = srcSize.coerceAtMost(source.height - srcTop)
+
+    val cropped = Bitmap.createBitmap(source, srcLeft, srcTop, safeW, safeH)
+    return Bitmap.createScaledBitmap(cropped, 512, 512, true)
 }
