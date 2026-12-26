@@ -43,7 +43,7 @@ fun HomeScreen(
     var editingOffer by remember { mutableStateOf<FeeOffer?>(null) }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize().background(WarmCream),
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -96,18 +96,18 @@ fun HomeScreen(
 
         // 2x2 KPI Grid
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Library Overview", fontWeight = FontWeight.Bold, color = ForestGreenDark, fontSize = 15.sp)
+                    Text("Library Overview", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatCard("Total Students", "${students.size}", SoftBlue, Modifier.weight(1f))
-                        StatCard("Active", "$activeCount", Color(0xFFEAF7DC), Modifier.weight(1f))
+                        StatCard("Total Students", "${students.size}", appBlueContainer(), Modifier.weight(1f))
+                        StatCard("Active", "$activeCount", appGreenContainer(), Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatCard("Booked Seats", "$bookedSeats", SoftAmber, Modifier.weight(1f))
-                        StatCard("Vacant Seats", "$vacantSeats", SoftMint, Modifier.weight(1f))
+                        StatCard("Booked Seats", "$bookedSeats", appAmberContainer(), Modifier.weight(1f))
+                        StatCard("Vacant Seats", "$vacantSeats", appMintContainer(), Modifier.weight(1f))
                     }
                 }
             }
@@ -118,7 +118,7 @@ fun HomeScreen(
             ActionBanner(
                 "New Admission Requests ($pendingCount)",
                 "Review & approve to assign a seat",
-                SoftAmber,
+                appAmberContainer(),
                 Icons.Default.PersonAdd,
                 onOpenStudents
             )
@@ -127,7 +127,7 @@ fun HomeScreen(
             ActionBanner(
                 "Payment Proofs (${proofs.count { it.status == "pending" }}) & Dues ($dueCount)",
                 "Verify screenshots & send PDF invoices",
-                SoftRose,
+                appRoseContainer(),
                 Icons.Default.ReceiptLong,
                 onOpenStudents
             )
@@ -140,31 +140,31 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Fee Offers & Coupons", fontWeight = FontWeight.Bold, color = ForestGreenDark, fontSize = 16.sp)
+                Text("Fee Offers & Coupons", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
                 FilledTonalButton(
                     onClick = { editingOffer = null; showOfferDialog = true },
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = FreshLime)
                 ) {
-                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Add, null, modifier = Modifier.size(16.dp), tint = ForestGreenDark)
                     Spacer(Modifier.width(4.dp))
-                    Text("New Offer", fontSize = 12.sp)
+                    Text("New Offer", fontSize = 12.sp, color = ForestGreenDark)
                 }
             }
         }
 
         items(offers, key = { it.id }) { offer ->
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(color = SoftMint, shape = RoundedCornerShape(6.dp)) {
+                            Surface(color = appMintContainer(), shape = RoundedCornerShape(6.dp)) {
                                 Text(
                                     offer.code,
                                     fontWeight = FontWeight.Bold,
-                                    color = ForestGreen,
+                                    color = MaterialTheme.colorScheme.primary,
                                     fontSize = 12.sp,
                                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                                 )
@@ -173,17 +173,17 @@ fun HomeScreen(
                                 if (offer.active) "ACTIVE" else "PAUSED",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (offer.active) ForestGreen else MutedText
+                                color = if (offer.active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("₹${offer.discountAmount} OFF • ${offer.description}", fontSize = 12.sp, color = MutedText)
+                        Text("₹${offer.discountAmount} OFF • ${offer.description}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = { editingOffer = offer; showOfferDialog = true }) {
-                        Icon(Icons.Default.Edit, contentDescription = "Edit Offer", tint = ForestGreen)
+                        Icon(Icons.Default.Edit, contentDescription = "Edit Offer", tint = MaterialTheme.colorScheme.primary)
                     }
                     IconButton(onClick = { onDeleteOffer(offer.id) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete Offer", tint = DangerRed)
+                        Icon(Icons.Default.Delete, contentDescription = "Delete Offer", tint = appDangerColor())
                     }
                 }
             }
@@ -204,14 +204,14 @@ fun HomeScreen(
 
 @Composable
 private fun QuickTile(label: String, icon: ImageVector, modifier: Modifier, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.White, shape = RoundedCornerShape(14.dp), modifier = modifier) {
+    Surface(onClick = onClick, color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(14.dp), modifier = modifier) {
         Column(
             modifier = Modifier.padding(vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, null, tint = ForestGreen, modifier = Modifier.size(22.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(4.dp))
-            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = ForestGreenDark)
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
         }
     }
 }
@@ -220,8 +220,8 @@ private fun QuickTile(label: String, icon: ImageVector, modifier: Modifier, onCl
 private fun StatCard(label: String, value: String, bg: Color, modifier: Modifier) {
     Surface(color = bg, shape = RoundedCornerShape(14.dp), modifier = modifier) {
         Column(Modifier.padding(14.dp)) {
-            Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = ForestGreenDark)
-            Text(label, fontSize = 12.sp, color = MutedText)
+            Text(value, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -230,13 +230,13 @@ private fun StatCard(label: String, value: String, bg: Color, modifier: Modifier
 private fun ActionBanner(title: String, subtitle: String, color: Color, icon: ImageVector, onClick: () -> Unit) {
     Surface(onClick = onClick, color = color, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(icon, null, tint = ForestGreenDark, modifier = Modifier.size(22.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.Bold, color = ForestGreenDark, fontSize = 13.sp)
-                Text(subtitle, fontSize = 11.sp, color = MutedText)
+                Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Icon(Icons.Default.ChevronRight, null, tint = ForestGreenDark)
+            Icon(Icons.Default.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -278,7 +278,7 @@ private fun OfferDialog(initial: FeeOffer?, onDismiss: () -> Unit, onSave: (FeeO
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
-            ) { Text("Save") }
+            ) { Text("Save", color = Color.White) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )

@@ -45,34 +45,34 @@ fun OnboardingScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmCream)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(18.dp)
     ) {
-        Text("Institute Setup (Step $step / 4)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ForestGreenDark)
+        Text("Institute Setup (Step $step / 4)", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
         Spacer(Modifier.height(8.dp))
         LinearProgressIndicator(
             progress = { step / 4f },
             modifier = Modifier.fillMaxWidth().height(8.dp),
-            color = ForestGreen,
-            trackColor = SoftMint
+            color = MaterialTheme.colorScheme.primary,
+            trackColor = MaterialTheme.colorScheme.surfaceVariant
         )
         Spacer(Modifier.height(16.dp))
 
         Column(modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(18.dp)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     when (step) {
                         1 -> {
-                            Text("1. Institute Basics", fontWeight = FontWeight.Bold, color = ForestGreen)
+                            Text("1. Institute Basics", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Institute Name *") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = type, onValueChange = { type = it }, label = { Text("Type (Library / Coaching / Both) *") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = address, onValueChange = { address = it }, label = { Text("City / Address") }, modifier = Modifier.fillMaxWidth())
                             OutlinedTextField(value = totalSeats, onValueChange = { totalSeats = it.filter(Char::isDigit) }, label = { Text("Total Seats / Capacity *") }, modifier = Modifier.fillMaxWidth())
                         }
                         2 -> {
-                            Text("2. Facilities & Grace Period", fontWeight = FontWeight.Bold, color = ForestGreen)
+                            Text("2. Facilities & Grace Period", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 allFacilities.forEach { f ->
                                     val isOn = picked.contains(f)
@@ -86,7 +86,7 @@ fun OnboardingScreen(
                             OutlinedTextField(value = bufferDays, onValueChange = { bufferDays = it.filter(Char::isDigit) }, label = { Text("Grace / Buffer Days after expiry") }, modifier = Modifier.fillMaxWidth())
                         }
                         3 -> {
-                            Text("3. Fee QR & UPI Upload", fontWeight = FontWeight.Bold, color = ForestGreen)
+                            Text("3. Fee QR & UPI Upload", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             OutlinedTextField(value = upiId, onValueChange = { upiId = it }, label = { Text("UPI ID for Fee Payments") }, modifier = Modifier.fillMaxWidth())
                             OutlinedButton(
                                 onClick = { qrPicker.launch("image/*") },
@@ -100,22 +100,22 @@ fun OnboardingScreen(
                             Text(
                                 "You can customize shifts, admission form questions, social links, and digital signature later inside My Library Profile.",
                                 fontSize = 12.sp,
-                                color = MutedText
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         4 -> {
-                            Text("4. QR Attendance Security Mode", fontWeight = FontWeight.Bold, color = ForestGreen)
+                            Text("4. QR Attendance Security Mode", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             AttendanceMode.entries.forEach { mode ->
                                 Card(
                                     onClick = { selectedMode = mode },
                                     colors = CardDefaults.cardColors(
-                                        containerColor = if (selectedMode == mode) SoftMint else Color.White
+                                        containerColor = if (selectedMode == mode) appMintContainer() else MaterialTheme.colorScheme.surface
                                     ),
                                     shape = RoundedCornerShape(12.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(Modifier.padding(12.dp)) {
-                                        Text(mode.label, fontWeight = FontWeight.Bold, color = ForestGreenDark)
+                                        Text(mode.label, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
                                         Text(mode.desc, fontSize = 12.sp, color = MutedText)
                                     }
                                 }
@@ -156,7 +156,7 @@ fun OnboardingScreen(
                 shape = RoundedCornerShape(12.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
             ) {
-                Text(if (step < 4) "Next" else "Finish Setup")
+                Text(if (step < 4) "Next" else "Finish Setup", color = Color.White)
             }
         }
     }

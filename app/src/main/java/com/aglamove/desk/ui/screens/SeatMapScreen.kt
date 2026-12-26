@@ -42,19 +42,19 @@ fun SeatMapScreen(
     }
     val vacantCount = allSeats.count { seatNo -> students.none { it.seatNumber == seatNo } }
 
-    Column(modifier = Modifier.fillMaxSize().background(WarmCream).padding(16.dp)) {
+    Column(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Seat Management", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ForestGreenDark)
-            Surface(color = SoftMint, shape = RoundedCornerShape(10.dp)) {
+            Text("Seat Management", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+            Surface(color = appMintContainer(), shape = RoundedCornerShape(10.dp)) {
                 Text(
                     "$vacantCount Vacant",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ForestGreen,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
@@ -76,9 +76,9 @@ fun SeatMapScreen(
 
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LegendDot("Vacant", Color.White)
+            LegendDot("Vacant", MaterialTheme.colorScheme.surface)
             LegendDot("Occupied", FreshLime)
-            LegendDot("Fee Due", SoftAmber)
+            LegendDot("Fee Due", appAmberContainer())
         }
         Spacer(Modifier.height(12.dp))
 
@@ -91,8 +91,8 @@ fun SeatMapScreen(
             items(filteredSeats) { seatNo ->
                 val occupant = students.firstOrNull { it.seatNumber == seatNo }
                 val bg = when {
-                    occupant == null -> Color.White
-                    occupant.status == "due" -> SoftAmber
+                    occupant == null -> MaterialTheme.colorScheme.surface
+                    occupant.status == "due" -> appAmberContainer()
                     else -> FreshLime
                 }
                 Box(
@@ -102,12 +102,12 @@ fun SeatMapScreen(
                         .background(bg, RoundedCornerShape(12.dp))
                         .border(
                             if (selectedSeat == seatNo) 2.dp else 1.dp,
-                            if (selectedSeat == seatNo) ForestGreen else BorderColor,
+                            if (selectedSeat == seatNo) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                             RoundedCornerShape(12.dp)
                         )
                         .clickable { selectedSeat = seatNo }
                 ) {
-                    Text("$seatNo", fontWeight = FontWeight.Bold, color = ForestGreenDark)
+                    Text("$seatNo", fontWeight = FontWeight.Bold, color = if (occupant != null && occupant.status != "due") ForestGreenDark else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
@@ -115,14 +115,14 @@ fun SeatMapScreen(
         selectedSeat?.let { seatNo ->
             val occupant = students.firstOrNull { it.seatNumber == seatNo }
             Spacer(Modifier.height(10.dp))
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(14.dp)) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp)) {
-                    Text("Seat #$seatNo", fontWeight = FontWeight.Bold, color = ForestGreen, fontSize = 15.sp)
+                    Text("Seat #$seatNo", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 15.sp)
                     Text(
                         if (occupant != null) "${occupant.name} • ${occupant.shift} • Status: ${occupant.status.uppercase()} • Due: ${occupant.dueDate}"
                         else "Vacant — approve a pending student or edit a student to assign this seat.",
                         fontSize = 12.sp,
-                        color = MutedText
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -133,8 +133,8 @@ fun SeatMapScreen(
 @Composable
 private fun LegendDot(label: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(12.dp).background(color, RoundedCornerShape(3.dp)).border(1.dp, BorderColor, RoundedCornerShape(3.dp)))
+        Box(Modifier.size(12.dp).background(color, RoundedCornerShape(3.dp)).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(3.dp)))
         Spacer(Modifier.width(4.dp))
-        Text(label, fontSize = 11.sp, color = MutedText)
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

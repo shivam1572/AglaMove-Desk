@@ -1,6 +1,22 @@
 package com.aglamove.desk.data
 
+import java.util.Locale
+
 enum class UserRole { ADMIN, STUDENT }
+
+enum class ThemeMode(val label: String) {
+    AUTO("Auto"),
+    LIGHT("Light"),
+    DARK("Dark")
+}
+
+enum class FieldType(val label: String) {
+    SHORT_TEXT("Short Answer"),
+    LONG_TEXT("Paragraph"),
+    DROPDOWN("Dropdown"),
+    NUMBER("Number"),
+    MEDIA_UPLOAD("Media / File Upload")
+}
 
 enum class AttendanceMode(val label: String, val desc: String) {
     STANDARD(
@@ -17,6 +33,24 @@ enum class AttendanceMode(val label: String, val desc: String) {
     )
 }
 
+fun generateLibraryPrefix(libraryName: String): String {
+    val words = libraryName
+        .trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotBlank() && it[0].isLetterOrDigit() }
+    val raw = when {
+        words.isEmpty() -> "ALM"
+        words.size == 1 -> words[0].take(3).uppercase(Locale.ROOT)
+        else -> words.take(3).joinToString("") { it.first().uppercaseChar().toString() }
+    }
+    return raw.ifBlank { "ALM" }
+}
+
+fun generateStudentId(libraryName: String, sequenceNumber: Int): String {
+    val prefix = generateLibraryPrefix(libraryName)
+    return "$prefix-${sequenceNumber.toString().padStart(3, '0')}"
+}
+
 data class ShiftPlan(
     val id: String,
     val name: String,
@@ -28,6 +62,8 @@ data class CustomField(
     val id: String,
     val label: String,
     val required: Boolean,
+    val fieldType: FieldType = FieldType.SHORT_TEXT,
+    val options: List<String> = emptyList(),
     val isDocument: Boolean = false
 )
 
@@ -39,16 +75,55 @@ data class FeeOffer(
     val active: Boolean = true
 )
 
+data class WeeklyTestResult(
+    val id: String,
+    val testName: String,
+    val date: String,
+    val score: Int,
+    val maxScore: Int,
+    val rank: Int? = null
+)
+
+data class AttendanceRecord(
+    val date: String,
+    val entryTime: String,
+    val exitTime: String?,
+    val durationMinutes: Int
+)
+
+data class FeeReceipt(
+    val receiptId: String,
+    val studentId: String,
+    val studentName: String,
+    val feeMonth: String,
+    val amountPaid: Int,
+    val paidDate: String,
+    val validTill: String,
+    val shift: String,
+    val seatNumber: Int?,
+    val paymentMode: String = "UPI / Cash"
+)
+
 data class Student(
     val id: String,
     val name: String,
     val phone: String,
+    val email: String = "",
     val shift: String,
     val seatNumber: Int?,
     val status: String, // "pending" | "approved" | "due"
     val feePaid: Int,
+    val monthlyFee: Int = 700,
+    val advanceMonths: Int = 1,
+    val feeMonth: String = "December 2026",
     val dueDate: String,
-    val notes: String = ""
+    val daysRemaining: Int = 18,
+    val joinedDate: String = "2026-11-15",
+    val targetExam: String = "Competitive Exam",
+    val notes: String = "",
+    val customAnswers: Map<String, String> = emptyMap(),
+    val weeklyResults: List<WeeklyTestResult> = emptyList(),
+    val attendanceHistory: List<AttendanceRecord> = emptyList()
 )
 
 data class Notice(
@@ -56,7 +131,8 @@ data class Notice(
     val title: String,
     val message: String,
     val audience: String,
-    val date: String
+    val date: String,
+    val isUnread: Boolean = false
 )
 
 data class PaymentProof(
@@ -83,11 +159,12 @@ data class InstituteState(
         ShiftPlan("s3", "Full Day", 1200, "07:00 AM – 09:00 PM")
     ),
     val customFields: List<CustomField> = listOf(
-        CustomField("f1", "Full Name", true),
-        CustomField("f2", "Phone Number", true),
-        CustomField("f3", "Address", false),
-        CustomField("f4", "ID Proof (Aadhaar / College ID)", true, isDocument = true),
-        CustomField("f5", "Passport Photo", true, isDocument = true)
+        CustomField("f1", "Full Name", true, FieldType.SHORT_TEXT),
+        CustomField("f2", "Phone Number (Optional if no phone)", false, FieldType.NUMBER),
+        CustomField("f3", "Address", false, FieldType.LONG_TEXT),
+        CustomField("f4", "Target Exam", true, FieldType.DROPDOWN, listOf("NEET", "JEE", "SSC", "UP Police", "Banking", "Board Exam")),
+        CustomField("f5", "ID Proof (Aadhaar / College ID)", true, FieldType.MEDIA_UPLOAD, isDocument = true),
+        CustomField("f6", "Passport Photo", true, FieldType.MEDIA_UPLOAD, isDocument = true)
     ),
     val attendanceMode: AttendanceMode = AttendanceMode.STANDARD,
     val admissionFormLink: String = "https://aglamove.in/join",

@@ -21,16 +21,16 @@ import com.aglamove.desk.ui.theme.*
 @Composable
 fun AuthScreen(
     fixedRole: UserRole,
-    onLoginSuccess: (Boolean) -> Unit
+    onLoginSuccess: (String, Boolean) -> Unit
 ) {
     var isSignUp by remember { mutableStateOf(false) }
-    var email by remember { mutableStateOf("") }
+    var userIdOrEmail by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmCream)
+            .background(MaterialTheme.colorScheme.background)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(24.dp),
@@ -38,7 +38,7 @@ fun AuthScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            color = ForestGreen,
+            color = MaterialTheme.colorScheme.primary,
             shape = RoundedCornerShape(22.dp),
             modifier = Modifier.size(70.dp)
         ) {
@@ -56,34 +56,43 @@ fun AuthScreen(
             if (fixedRole == UserRole.ADMIN) "AglaMove Desk • Admin" else "AglaMove Desk • Student",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = ForestGreenDark
+            color = MaterialTheme.colorScheme.onBackground
         )
         Text(
             if (fixedRole == UserRole.ADMIN) "Manage Library, Fees, Seats, Invoices & QR Attendance"
-            else "Attendance, Fee QR, Notices, Invoices & Study Groups",
+            else "Sign in with your Email or Library-issued Student ID",
             fontSize = 12.sp,
-            color = MutedText
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.height(24.dp))
 
         Card(
-            colors = CardDefaults.cardColors(containerColor = Color.White),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             shape = RoundedCornerShape(22.dp),
             elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(
-                    if (isSignUp) "Create Institute Account" else "Sign In",
+                    when {
+                        fixedRole == UserRole.STUDENT -> "Student Sign In"
+                        isSignUp -> "Create Institute Account"
+                        else -> "Admin Sign In"
+                    },
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = ForestGreenDark
+                    color = MaterialTheme.colorScheme.onBackground
                 )
                 Spacer(Modifier.height(14.dp))
                 OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email address") },
+                    value = userIdOrEmail,
+                    onValueChange = { userIdOrEmail = it },
+                    label = {
+                        Text(
+                            if (fixedRole == UserRole.STUDENT) "Email or Student ID (e.g. MSH-101)"
+                            else "Email address"
+                        )
+                    },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -92,15 +101,23 @@ fun AuthScreen(
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
-                    label = { Text("Password") },
+                    label = { Text("Password / PIN") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (fixedRole == UserRole.STUDENT) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "You can log in with either your registered email or your admin-issued Student ID.",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
                 Spacer(Modifier.height(18.dp))
                 Button(
-                    onClick = { onLoginSuccess(isSignUp && fixedRole == UserRole.ADMIN) },
+                    onClick = { onLoginSuccess(userIdOrEmail.trim(), isSignUp && fixedRole == UserRole.ADMIN) },
                     modifier = Modifier.fillMaxWidth().height(50.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
@@ -114,7 +131,7 @@ fun AuthScreen(
                     ) {
                         Text(
                             if (isSignUp) "Already have an account? Login" else "New Library / Coaching? Sign up",
-                            color = ForestGreen,
+                            color = MaterialTheme.colorScheme.primary,
                             fontSize = 13.sp
                         )
                     }

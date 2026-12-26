@@ -64,12 +64,12 @@ fun QrHubScreen(institute: InstituteState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmCream)
+            .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("4-in-1 QR Hub", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ForestGreenDark)
-        Text("Tap any QR code to open full-screen popup", fontSize = 12.sp, color = MutedText)
+        Text("4-in-1 QR Hub", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text("Tap any QR code to open full-screen popup", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(10.dp))
 
         ScrollableTabRow(selectedTabIndex = selectedTab, containerColor = Color.Transparent) {
@@ -106,7 +106,7 @@ fun QrHubScreen(institute: InstituteState) {
                 }
             )
             2 -> Card(
-                colors = CardDefaults.cardColors(containerColor = Color.White),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 shape = RoundedCornerShape(20.dp),
                 modifier = Modifier.fillMaxWidth().clickable {
                     fullScreenTitle = "Fee Payment QR"
@@ -118,12 +118,12 @@ fun QrHubScreen(institute: InstituteState) {
                     if (feeQrBitmap != null) {
                         Image(feeQrBitmap, contentDescription = "Fee QR", modifier = Modifier.size(180.dp))
                     } else {
-                        Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(160.dp))
+                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(160.dp).padding(12.dp)) }
                     }
                     Spacer(Modifier.height(10.dp))
-                    Text("Fee Payment QR", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = ForestGreen)
-                    Text("UPI ID: ${institute.upiId}", fontWeight = FontWeight.Medium, color = ForestGreenDark)
-                    Text("Upload your custom QR image in My Library Profile.", fontSize = 11.sp, color = MutedText)
+                    Text("Fee Payment QR", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.primary)
+                    Text("UPI ID: ${institute.upiId}", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onBackground)
+                    Text("Upload your custom QR image in My Library Profile.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             3 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -148,20 +148,20 @@ fun QrHubScreen(institute: InstituteState) {
 
     if (fullScreenTitle != null) {
         Dialog(onDismissRequest = { fullScreenTitle = null }) {
-            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(24.dp), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(fullScreenTitle ?: "", fontWeight = FontWeight.Bold, color = ForestGreenDark, fontSize = 16.sp)
+                        Text(fullScreenTitle ?: "", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 16.sp)
                         IconButton(onClick = { fullScreenTitle = null }) { Icon(Icons.Default.Close, null) }
                     }
                     Spacer(Modifier.height(12.dp))
                     if (fullScreenIsFeeQr && feeQrBitmap != null) {
                         Image(feeQrBitmap, contentDescription = null, modifier = Modifier.size(250.dp))
                     } else {
-                        Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(240.dp))
+                        Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(240.dp).padding(16.dp)) }
                     }
                     Spacer(Modifier.height(12.dp))
-                    Text(fullScreenSubtitle, fontSize = 12.sp, color = MutedText)
+                    Text(fullScreenSubtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
@@ -171,24 +171,24 @@ fun QrHubScreen(institute: InstituteState) {
 @Composable
 private fun QrCard(title: String, subtitle: String, badge: String, onClick: () -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Column(Modifier.padding(20.dp).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Surface(color = SoftMint, shape = RoundedCornerShape(8.dp)) {
-                Text(badge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = ForestGreen, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+            Surface(color = appMintContainer(), shape = RoundedCornerShape(8.dp)) {
+                Text(badge, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
             }
             Spacer(Modifier.height(10.dp))
-            Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(140.dp))
+            Surface(color = Color.White, shape = RoundedCornerShape(16.dp)) { Icon(Icons.Default.QrCode2, contentDescription = null, tint = ForestGreenDark, modifier = Modifier.size(140.dp).padding(10.dp)) }
             Spacer(Modifier.height(8.dp))
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ForestGreenDark)
-            Text(subtitle, fontSize = 11.sp, color = MutedText)
+            Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Fullscreen, null, tint = ForestGreen, modifier = Modifier.size(14.dp))
+                Icon(Icons.Default.Fullscreen, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Tap for full screen", fontSize = 11.sp, color = ForestGreen)
+                Text("Tap for full screen", fontSize = 11.sp, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

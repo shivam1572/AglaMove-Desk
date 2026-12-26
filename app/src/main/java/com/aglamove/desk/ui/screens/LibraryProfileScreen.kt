@@ -3,6 +3,7 @@ package com.aglamove.desk.ui.screens
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +24,8 @@ import com.aglamove.desk.ui.theme.*
 @Composable
 fun LibraryProfileScreen(
     institute: InstituteState,
+    themeMode: ThemeMode = ThemeMode.AUTO,
+    onThemeModeChange: (ThemeMode) -> Unit = {},
     onUpdateInstitute: (InstituteState) -> Unit
 ) {
     var name by remember(institute) { mutableStateOf(institute.name) }
@@ -39,7 +42,13 @@ fun LibraryProfileScreen(
     var newShiftName by remember { mutableStateOf("") }
     var newShiftTiming by remember { mutableStateOf("") }
     var newShiftFee by remember { mutableStateOf("") }
+
+    // Google Forms-style new field builder state
     var newFieldLabel by remember { mutableStateOf("") }
+    var newFieldType by remember { mutableStateOf(FieldType.SHORT_TEXT) }
+    var newFieldRequired by remember { mutableStateOf(false) }
+    var newFieldOptions by remember { mutableStateOf("") }
+    var showFormPreview by remember { mutableStateOf(false) }
     var savedBanner by remember { mutableStateOf(false) }
 
     val feeQrPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -52,12 +61,30 @@ fun LibraryProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(WarmCream)
+            .background(MaterialTheme.colorScheme.background)
             .padding(16.dp)
             .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("My Library Profile & Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ForestGreenDark)
+        Text(
+            "My Library Profile & Settings",
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        // App Appearance (Auto / Light / Dark)
+        SectionCard("App Appearance") {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { onThemeModeChange(mode) },
+                        label = { Text(mode.label) }
+                    )
+                }
+            }
+        }
 
         // Basics & Invoice Signature
         SectionCard("Institute Details & Digital Signature") {
@@ -91,12 +118,12 @@ fun LibraryProfileScreen(
             institute.shifts.forEach { sh ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(Modifier.weight(1f)) {
-                        Text("${sh.name} — ₹${sh.fee}", fontWeight = FontWeight.Bold, color = ForestGreenDark, fontSize = 13.sp)
-                        Text(sh.timing, fontSize = 11.sp, color = MutedText)
+                        Text("${sh.name} — ₹${sh.fee}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, fontSize = 13.sp)
+                        Text(sh.timing, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     IconButton(onClick = {
                         onUpdateInstitute(institute.copy(shifts = institute.shifts.filterNot { it.id == sh.id }))
-                    }) { Icon(Icons.Default.Delete, null, tint = DangerRed) }
+                    }) { Icon(Icons.Default.Delete, null, tint = appDangerColor()) }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -113,24 +140,106 @@ fun LibraryProfileScreen(
             }) { Text("+ Add Shift") }
         }
 
-        // Admission Form Custom Fields
-        SectionCard("Admission Form Custom Fields") {
-            institute.customFields.forEach { f ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${f.label}${if (f.required) " *" else ""}${if (f.isDocument) " (Doc)" else ""}", fontSize = 13.sp, color = ForestGreenDark)
-                    IconButton(onClick = {
-                        onUpdateInstitute(institute.copy(customFields = institute.customFields.filterNot { it.id == f.id }))
-                    }) { Icon(Icons.Default.Delete, null, tint = DangerRed) }
+        // Google Forms-Style Admission Form Builder
+        SectionCard("Admission Form Builder (Google Forms Style)") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Students see answer boxes, dropdowns & upload buttons.", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showFormPreview = true }) {
+                    Icon(Icons.Default.Visibility, null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Preview", fontSize = 12.sp)
                 }
             }
-            OutlinedTextField(value = newFieldLabel, onValueChange = { newFieldLabel = it }, label = { Text("New Question / Document") }, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = {
-                if (newFieldLabel.isNotBlank()) {
-                    val added = CustomField("f${System.currentTimeMillis()}", newFieldLabel.trim(), false, false)
-                    onUpdateInstitute(institute.copy(customFields = institute.customFields + added))
-                    newFieldLabel = ""
+
+            institute.customFields.forEach { f ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "${f.label}${if (f.required) " *" else ""}",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    "Type: ${f.fieldType.label}" + if (f.options.isNotEmpty()) " (${f.options.joinToString(", ")})" else "",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = {
+                                onUpdateInstitute(institute.copy(customFields = institute.customFields.filterNot { it.id == f.id }))
+                            }) { Icon(Icons.Default.Delete, null, tint = appDangerColor(), modifier = Modifier.size(18.dp)) }
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = f.required,
+                                onCheckedChange = { checked ->
+                                    val updated = institute.customFields.map {
+                                        if (it.id == f.id) it.copy(required = checked) else it
+                                    }
+                                    onUpdateInstitute(institute.copy(customFields = updated))
+                                }
+                            )
+                            Text("Required / Mandatory", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
                 }
-            }) { Text("+ Add Form Field") }
+            }
+
+            HorizontalDivider()
+            Text("Add New Question", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+            OutlinedTextField(value = newFieldLabel, onValueChange = { newFieldLabel = it }, label = { Text("Question / Document Title") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                FieldType.entries.forEach { ft ->
+                    FilterChip(
+                        selected = newFieldType == ft,
+                        onClick = { newFieldType = ft },
+                        label = { Text(ft.label, fontSize = 11.sp) }
+                    )
+                }
+            }
+            if (newFieldType == FieldType.DROPDOWN) {
+                OutlinedTextField(
+                    value = newFieldOptions,
+                    onValueChange = { newFieldOptions = it },
+                    label = { Text("Dropdown Options (comma separated)") },
+                    placeholder = { Text("Option 1, Option 2, Option 3") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = newFieldRequired, onCheckedChange = { newFieldRequired = it })
+                Text("Mandatory question (*)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface)
+            }
+            Button(
+                onClick = {
+                    if (newFieldLabel.isNotBlank()) {
+                        val opts = if (newFieldType == FieldType.DROPDOWN) {
+                            newFieldOptions.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                        } else emptyList()
+                        val added = CustomField(
+                            id = "f${System.currentTimeMillis()}",
+                            label = newFieldLabel.trim(),
+                            required = newFieldRequired,
+                            fieldType = newFieldType,
+                            options = opts,
+                            isDocument = newFieldType == FieldType.MEDIA_UPLOAD
+                        )
+                        onUpdateInstitute(institute.copy(customFields = institute.customFields + added))
+                        newFieldLabel = ""
+                        newFieldOptions = ""
+                        newFieldRequired = false
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(containerColor = ForestGreen),
+                shape = RoundedCornerShape(10.dp)
+            ) { Text("+ Add Question", color = Color.White, fontSize = 12.sp) }
         }
 
         Button(
@@ -156,19 +265,124 @@ fun LibraryProfileScreen(
             shape = RoundedCornerShape(14.dp),
             colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)
         ) {
-            Text("Save Profile & Settings", fontWeight = FontWeight.Bold)
+            Text("Save Profile & Settings", fontWeight = FontWeight.Bold, color = Color.White)
         }
         if (savedBanner) {
-            Text("Settings saved successfully.", color = ForestGreen, fontWeight = FontWeight.Medium, fontSize = 12.sp)
+            Text("Settings saved successfully.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium, fontSize = 12.sp)
         }
+    }
+
+    if (showFormPreview) {
+        AdmissionFormPreviewDialog(
+            instituteName = institute.name,
+            fields = institute.customFields,
+            onDismiss = { showFormPreview = false }
+        )
     }
 }
 
 @Composable
+private fun AdmissionFormPreviewDialog(
+    instituteName: String,
+    fields: List<CustomField>,
+    onDismiss: () -> Unit
+) {
+    val answers = remember { mutableStateMapOf<String, String>() }
+    val pickedFiles = remember { mutableStateMapOf<String, String>() }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            val pendingId = pickedFiles["_pending_id"]
+            if (pendingId != null) pickedFiles[pendingId] = uri.lastPathSegment ?: "File attached"
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text("$instituteName • Form Preview", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("This is how students answer & upload files", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                fields.forEach { f ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "${f.label}${if (f.required) " *" else ""}",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = if (f.required) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        when (f.fieldType) {
+                            FieldType.SHORT_TEXT, FieldType.NUMBER -> {
+                                OutlinedTextField(
+                                    value = answers[f.id] ?: "",
+                                    onValueChange = { answers[f.id] = if (f.fieldType == FieldType.NUMBER) it.filter(Char::isDigit) else it },
+                                    placeholder = { Text(if (f.fieldType == FieldType.NUMBER) "Enter number" else "Your answer") },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            FieldType.LONG_TEXT -> {
+                                OutlinedTextField(
+                                    value = answers[f.id] ?: "",
+                                    onValueChange = { answers[f.id] = it },
+                                    placeholder = { Text("Enter details...") },
+                                    minLines = 2,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                            FieldType.DROPDOWN -> {
+                                val opts = if (f.options.isNotEmpty()) f.options else listOf("Option 1", "Option 2")
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                                    opts.forEach { opt ->
+                                        FilterChip(
+                                            selected = answers[f.id] == opt,
+                                            onClick = { answers[f.id] = opt },
+                                            label = { Text(opt, fontSize = 11.sp) }
+                                        )
+                                    }
+                                }
+                            }
+                            FieldType.MEDIA_UPLOAD -> {
+                                OutlinedButton(
+                                    onClick = {
+                                        pickedFiles["_pending_id"] = f.id
+                                        picker.launch("*/*")
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Icon(Icons.Default.CloudUpload, null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(pickedFiles[f.id] ?: "Upload Photo / Document", fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss, colors = ButtonDefaults.buttonColors(containerColor = ForestGreen)) {
+                Text("Done", color = Color.White)
+            }
+        }
+    )
+}
+
+@Composable
 private fun SectionCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, color = ForestGreen, fontSize = 14.sp)
+            Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 14.sp)
             content()
         }
     }
